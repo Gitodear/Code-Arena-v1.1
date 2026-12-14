@@ -253,13 +253,15 @@ while True:
   }
 ];
 
+const RAW_BASE = "https://raw.githubusercontent.com/Gitodear/Code-Arena-v1.1/main/";
+function spriteUrl(rel) { return RAW_BASE + rel; }
 const sprites = { crops: {}, farmer: {} };
 for (const c of CROPS) {
-  const img = new Image(); img.src = `assets/sprites/crops/${c.id}.png`;
+  const img = new Image(); img.crossOrigin = "anonymous"; img.src = spriteUrl(`assets/sprites/crops/${c.id}.png`);
   sprites.crops[c.id] = img;
 }
 for (const p of ["up","down","left","right","down_step"]) {
-  const img = new Image(); img.src = `assets/sprites/farmer/${p}.png`;
+  const img = new Image(); img.crossOrigin = "anonymous"; img.src = spriteUrl(`assets/sprites/farmer/${p}.png`);
   sprites.farmer[p] = img;
 }
 
@@ -503,7 +505,7 @@ function renderShop() {
   html += `<div style="font-size:12px;font-weight:700;color:#fcd65c;margin-top:6px;">=== SEED MARKET (10 VEGETABLES) ===</div>`;
   for (const c of CROPS) {
     const owned = state.unlockedCrops.includes(c.id);
-    html += `<div class="card"><div class="card-left"><img src="assets/sprites/crops/${c.id}.png" /><div class="card-info"><h4>T${c.tier} ${c.label} (${cropPrice(c.id)}g)</h4><p>${c.trait} • Milestone: ${c.need}</p></div></div><button class="buy-btn ${owned?'owned':''}" ${owned||state.gold<c.cost?'disabled':''} onclick="buySeed('${c.id}')">${owned?'OWNED':c.cost+'g'}</button></div>`;
+    html += `<div class="card"><div class="card-left"><img src="${spriteUrl('assets/sprites/crops/'+c.id+'.png')}" /><div class="card-info"><h4>T${c.tier} ${c.label} (${cropPrice(c.id)}g)</h4><p>${c.trait} • Milestone: ${c.need}</p></div></div><button class="buy-btn ${owned?'owned':''}" ${owned||state.gold<c.cost?'disabled':''} onclick="buySeed('${c.id}')">${owned?'OWNED':c.cost+'g'}</button></div>`;
   }
   el.innerHTML = html;
 }
@@ -550,7 +552,7 @@ function updateHUD() {
   const bar = document.getElementById("invBar");
   bar.innerHTML = CROPS.map(c => {
     const un = state.unlockedCrops.includes(c.id);
-    return `<div class="inv-slot ${un?'':'locked'} ${c.id===state.hotCrop&&un?'hot':''}"><img src="assets/sprites/crops/${c.id}.png"/>${un?(state.inv[c.id]||0):'lock'}</div>`;
+    return `<div class="inv-slot ${un?'':'locked'} ${c.id===state.hotCrop&&un?'hot':''}"><img src="${spriteUrl('assets/sprites/crops/'+c.id+'.png')}"/>${un?(state.inv[c.id]||0):'lock'}</div>`;
   }).join("");
 }
 
