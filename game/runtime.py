@@ -8,11 +8,6 @@ from game.api import PlayerAPI, StopExecution
 
 SCRIPT_FILENAME = "<bot>"
 
-# Builtins available to player code. There is no import, open(), eval(),
-# getattr() etc., and the AST check below blocks `_private` / `__dunder__`
-# names, which closes the usual ways out of the sandbox.
-# NOTE: this is a guard rail for a learning game, not a security boundary -
-# only run code you trust.
 BASE_BUILTINS = {
     "range": range, "len": len, "True": True, "False": False, "None": None,
     "int": int, "float": float, "str": str, "bool": bool, "abs": abs,
@@ -20,7 +15,7 @@ BASE_BUILTINS = {
     "list": list, "dict": dict, "tuple": tuple, "set": set, "zip": zip,
     "reversed": reversed, "round": round, "any": any, "all": all,
     "isinstance": isinstance,
-    "Exception": Exception, "ValueError": ValueError,
+    "Exception": Exception, "ValueError": ValueError, "PermissionError": PermissionError,
 }
 
 BLOCKED_NODES = (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal)
@@ -46,9 +41,9 @@ class ScriptRuntime:
         self.api = api
         self.thread = None
         self.running = False
+        self.current_line = None
         self.messages = deque()     # (kind, text) for the output panel; kind in out/err/info
 
-    # ---- called from the main thread ----
     def start(self, code_str):
         self.stop()
         try:
@@ -63,6 +58,7 @@ class ScriptRuntime:
             return False
 
         self.running = True
+        self.current_line = None
         self.thread = threading.Thread(target=self._run, args=(code,), daemon=True)
         self.thread.start()
         return True
@@ -76,6 +72,7 @@ class ScriptRuntime:
                 self._emit("err", "Script did not stop in time (stuck in a long built-in call).")
         self.api.clear_stop()
         self.running = False
+        self.current_line = None
         return was_running
 
     def poll_messages(self):
@@ -84,7 +81,6 @@ class ScriptRuntime:
             out.append(self.messages.popleft())
         return out
 
-    # ---- script thread ----
     def _emit(self, kind, text):
         self.messages.append((kind, text))
 
@@ -92,10 +88,10 @@ class ScriptRuntime:
         self._emit("out", sep.join(str(a) for a in args))
 
     def _tracer(self, frame, event, arg):
-        # Checked on every line of player code, so even a loop that never calls
-        # an api action (e.g. `while True: pass`) can be stopped.
         if frame.f_code.co_filename != SCRIPT_FILENAME:
             return None
+        if event == "line":
+            self.current_line = frame.f_lineno
         if self.api.stop_requested:
             raise StopExecution()
         return self._tracer
@@ -119,3 +115,4 @@ class ScriptRuntime:
         finally:
             sys.settrace(None)
             self.running = False
+            self.current_line = None

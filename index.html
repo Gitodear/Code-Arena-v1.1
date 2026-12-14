@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Code Arena — 3D Isometric Farm Coding Studio</title>
+<style>
+  :root {
+    --bg: #13161c; --panel: #191d26; --card: #222733; --border: #2e3545;
+    --text: #e8ecf4; --muted: #929cac; --gold: #fcd65c; --green: #4ac276; --blue: #569eec;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    height: 100vh; overflow: hidden; display: flex;
+  }
+  #stage { position: relative; flex: 1; height: 100vh; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hud-pill {
+    position: absolute; background: rgba(18, 22, 30, 0.88);
+    border: 1px solid rgba(72, 86, 108, 0.85); border-radius: 10px;
+    backdrop-filter: blur(8px); padding: 8px 14px; pointer-events: auto;
+  }
+  #topHud {
+    top: 14px; left: 16px; right: 16px; display: flex;
+    align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .gold { color: var(--gold); font-weight: 700; font-size: 18px; }
+  .gpm { color: #84e0a8; font-weight: 600; font-size: 13px; margin-left: 8px; }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .badge {
+    padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: #2e3440; color: #b0b8c6;
+  }
+  .badge.run { background: #22603a; color: #8af2ae; }
+  #subRow {
+    position: absolute; top: 76px; left: 16px; right: 16px;
+    display: flex; gap: 8px; flex-wrap: wrap; pointer-events: none;
+  }
+  .mini-pill {
+    background: rgba(22, 28, 38, 0.9); border: 1px solid #485c7a;
+    border-radius: 8px; padding: 5px 11px; font-size: 12px; font-weight: 600;
+    pointer-events: auto;
+  }
+  .mini-pill.hot { background: rgba(56, 34, 22, 0.92); border-color: #da863e; color: #ffd076; }
+  .mini-pill.srv { background: rgba(28, 24, 44, 0.92); border-color: #7260b8; color: #cebcff; }
+  #invBar {
+    bottom: 14px; left: 16px; right: 16px; display: flex;
+    justify-content: space-around; align-items: center; padding: 6px 10px;
+  }
+  .inv-slot { text-align: center; font-size: 11px; color: var(--muted); padding: 3px 6px; border-radius: 6px; }
+  .inv-slot.hot { background: rgba(120, 68, 24, 0.55); color: var(--gold); }
+  .inv-slot img { width: 26px; height: 26px; object-fit: contain; display: block; margin: 0 auto 2px; }
+  .inv-slot.locked img { opacity: 0.22; filter: grayscale(1); }
+
+  #studio {
+    width: 490px; max-width: 44vw; height: 100vh; background: var(--panel);
+    border-left: 2px solid var(--border); display: flex; flex-direction: column; padding: 12px; gap: 10px;
+  }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tab {
+    background: #181c24; border: 1px solid var(--border); color: var(--muted);
+    padding: 8px; border-radius: 7px; font-weight: 600; font-size: 13px; cursor: pointer;
+  }
+  .tab.active { background: #242c3a; border-color: var(--blue); color: var(--text); }
+  .toolbar { display: flex; gap: 6px; flex-wrap: wrap; }
+  button.btn {
+    border: none; border-radius: 7px; padding: 8px 13px; font-weight: 700;
+    font-size: 13px; color: #fff; cursor: pointer; transition: filter 0.12s;
+  }
+  button.btn:hover { filter: brightness(1.15); }
+  .btn-run { background: #2a9252; } .btn-stop { background: #a43e3e; }
+  .btn-sec { background: #364154; } .btn-gold { background: #966424; }
+  .pane { display: none; flex: 1; flex-direction: column; gap: 8px; overflow: hidden; }
+  .pane.active { display: flex; }
+  #codeArea {
+    flex: 1; width: 100%; background: #14171d; color: #e2e8f4;
+    border: 1px solid #354155; border-radius: 8px; padding: 12px;
+    font-family: Consolas, Menlo, "Fira Code", monospace; font-size: 13.5px;
+    line-height: 1.5; resize: none; outline: none; tab-size: 4;
+  }
+  #codeArea:focus { border-color: var(--blue); }
+  #console {
+    height: 118px; background: #0f1217; border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; overflow-y: auto;
+    font-family: Consolas, monospace; font-size: 12px; line-height: 1.45;
+  }
+  .scroll-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+  .card {
+    background: var(--card); border: 1px solid #303744; border-radius: 8px;
+    padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .card-info h4 { font-size: 13.5px; margin-bottom: 3px; }
+  .card-info p { font-size: 11.5px; color: var(--muted); }
+  .card-left { display: flex; align-items: center; gap: 10px; }
+  .card-left img { width: 34px; height: 34px; object-fit: contain; }
+  .buy-btn {
+    background: #2c9454; color: #fff; border: none; border-radius: 6px;
+    padding: 7px 12px; font-weight: 700; font-size: 12px; cursor: pointer; min-width: 78px;
+  }
+  .buy-btn:disabled { background: #2c303a; color: #7e8696; cursor: default; }
+  .buy-btn.owned { background: #243e2e; color: #84e0a2; }
+
+  #titleOverlay {
+    position: fixed; inset: 0; background: rgba(12, 16, 24, 0.72);
+    backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 50;
+  }
+  .title-card {
+    background: rgba(18, 24, 34, 0.96); border: 1px solid #547aa8; border-radius: 14px;
+    padding: 34px 40px; text-align: center; max-width: 520px; width: 92%;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  }
+  .title-card h1 { font-size: 38px; letter-spacing: 1px; margin-bottom: 8px; }
+  .title-card p { color: #a8cef6; margin-bottom: 18px; font-size: 14.5px; }
+  .title-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  @media (max-width: 900px) {
+    body { flex-direction: column; overflow: auto; }
+    #stage { height: 52vh; }
+    #studio { width: 100%; max-width: 100%; height: 48vh; border-left: none; border-top: 2px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<div id="titleOverlay">
+  <div class="title-card">
+    <h1>CODE ARENA</h1>
+    <p>Alpine Lake 3D Farm • 100% Code-Driven Automation</p>
+    <p style="color:#929cac;font-size:12.5px;margin-top:-10px;">5 Weathers • 10 Pixel-Art Veggies • Server Tasks • Helper Drones • Live Market Booms</p>
+    <div class="title-actions">
+      <button class="btn btn-run" style="padding:12px 28px;font-size:15px;" onclick="closeTitle()">Play Now</button>
+      <button class="btn btn-sec" style="padding:12px 18px;font-size:14px;" onclick="window.open('https://github.com/Gitodear/Code-Arena-v1.1','_blank')">GitHub & Roblox Kit</button>
+    </div>
+  </div>
+</div>
+
+<div id="stage">
+  <canvas id="farmCanvas"></canvas>
+  <div id="topHud" class="hud-pill">
+    <div>
+      <span class="gold" id="hudGold">Gold: 0g</span>
+      <span class="gpm" id="hudGpm">0g/min</span>
+      <div class="sub" id="hudSub">Harvested: 0 | Drones: 0 | SUNNY</div>
+    </div>
+    <div style="text-align:right;display:flex;align-items:center;gap:12px;">
+      <div>
+        <div style="font-weight:700;color:#9ce086;font-size:13.5px;" id="hudSize">Island 4x4</div>
+        <div style="font-size:11.5px;color:#569eec;" id="hudSpeed">6 ops/s</div>
+      </div>
+      <div class="badge" id="hudStatus">IDLE</div>
+    </div>
+  </div>
+  <div id="subRow">
+    <div class="mini-pill hot" id="hotPill">HOT 2.2x: Garlic (13g)</div>
+    <div class="mini-pill srv" id="srvPill">SERVER TASK #1: Garlic 0/24 -> 2x Festival!</div>
+  </div>
+  <div id="invBar" class="hud-pill"></div>
+</div>
+
+<div id="studio">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('code', this)">Code</button>
+    <button class="tab" onclick="switchTab('shop', this)">Shop</button>
+    <button class="tab" onclick="switchTab('api', this)">API Docs</button>
+    <button class="tab" onclick="switchTab('presets', this)">Presets</button>
+  </div>
+
+  <div id="pane-code" class="pane active">
+    <div class="toolbar">
+      <button class="btn btn-run" onclick="runBot()">Run (F5)</button>
+      <button class="btn btn-stop" onclick="stopBot()">Stop (Esc)</button>
+      <button class="btn btn-sec" id="spdBtn" onclick="cycleSpeed()">1x</button>
+      <button class="btn btn-sec" onclick="resetSave()">Reset</button>
+    </div>
+    <textarea id="codeArea" spellcheck="false"></textarea>
+    <div id="console"></div>
+  </div>
+
+  <div id="pane-shop" class="pane">
+    <div class="scroll-list" id="shopList"></div>
+  </div>
+
+  <div id="pane-api" class="pane">
+    <div class="scroll-list" id="apiList"></div>
+  </div>
+
+  <div id="pane-presets" class="pane">
+    <div class="scroll-list" id="presetList"></div>
+  </div>
+</div>
+
+<script>
+const CROPS = [
+  { id:"garlic",   label:"Garlic",   tier:1, grow:3.0,  val:6,   cost:0,    trait:"Soil Booster",  need:"Starter" },
+  { id:"scallion", label:"Scallion", tier:1, grow:4.0,  val:10,  cost:20,   trait:"1.5x in rows",  need:"5 Garlic" },
+  { id:"onion",    label:"Onion",    tier:2, grow:5.2,  val:16,  cost:65,   trait:"Soil Booster",  need:"15 Harvests" },
+  { id:"cabbage",  label:"Cabbage",  tier:2, grow:6.2,  val:24,  cost:110,  trait:"Rich Soil",     need:"Island 5x5" },
+  { id:"cucumber", label:"Cucumber", tier:3, grow:7.2,  val:36,  cost:190,  trait:"3x if watered", need:"Irrigation" },
+  { id:"tomato",   label:"Tomato",   tier:3, grow:8.2,  val:50,  cost:280,  trait:"3x if watered", need:"40 Harvests" },
+  { id:"potato",   label:"Potato",   tier:4, grow:9.0,  val:68,  cost:440,  trait:"Rich Soil",     need:"Island 6x6" },
+  { id:"corn",     label:"Corn",     tier:4, grow:10.2, val:95,  cost:620,  trait:"1.8x Heatwave", need:"80 Harvests" },
+  { id:"chili",    label:"Chili",    tier:5, grow:11.0, val:130, cost:920,  trait:"Heatwave 1.8x", need:"Island 7x7" },
+  { id:"eggplant", label:"Eggplant", tier:5, grow:12.5, val:185, cost:1450, trait:"Royal Jackpot", need:"Island 8x8" },
+];
+const CROP_MAP = Object.fromEntries(CROPS.map(c => [c.id, c]));
+const SIZES = [4, 5, 6, 7, 8, 10, 12];
+const EXPAND_COSTS = [60, 180, 420, 850, 1800, 3800];
+const SPEEDS = [6, 10, 16, 24, 36, 55];
+const SPEED_COSTS = [35, 95, 220, 480, 950];
+
+const PRESETS = [
+  {
+    title: "1. Starter Snake Harvester",
+    desc: "Sweeps the island continuously, harvesting ripe crops & planting the Hot Crop!",
+    code: `# 100% Code-Driven Farm Bot (Press F5 to Run!)
+while True:
+    size = api.get_world_size()
+    direction = 1
+    for row in range(size):
+        for col in range(size):
+            if api.can_harvest():
+                api.harvest()
+            if api.can_plant():
+                api.plant(api.get_hot_crop())
+            if col < size - 1:
+                api.move(direction, 0)
+        if row < size - 1:
+            api.move(0, 1)
+        direction = -direction
+    print("Sweep done! Gold:", api.get_gold())`
+  },
+  {
+    title: "2. Weather-Smart Watering Bot",
+    desc: "Skips watering during Rain/Storm to save ticks, waters in Sunny & Heatwave!",
+    code: `# Weather-Smart Bot (Needs Irrigation upgrade for api.water())
+while True:
+    size = api.get_world_size()
+    direction = 1
+    for row in range(size):
+        for col in range(size):
+            if api.can_harvest():
+                api.harvest()
+            if api.can_plant():
+                api.plant(api.get_hot_crop())
+            if api.get_weather() != "rain":
+                api.water()
+            if col < size - 1:
+                api.move(direction, 0)
+        if row < size - 1:
+            api.move(0, 1)
+        direction = -direction`
+  }
+];
+
+const sprites = { crops: {}, farmer: {} };
+for (const c of CROPS) {
+  const img = new Image(); img.src = `assets/sprites/crops/${c.id}.png`;
+  sprites.crops[c.id] = img;
+}
+for (const p of ["up","down","left","right","down_step"]) {
+  const img = new Image(); img.src = `assets/sprites/farmer/${p}.png`;
+  sprites.farmer[p] = img;
+}
+
+const state = {
+  gold: 0, harvested: 0, farmLvl: 0, speedLvl: 0, speedMult: 1,
+  unlockedCrops: ["garlic"], upgrades: new Set(),
+  inv: Object.fromEntries(CROPS.map(c => [c.id, 0])),
+  weather: "sunny", weatherTimer: 32, hotCrop: "garlic", marketTimer: 40,
+  serverTask: { id: 1, crop: "garlic", prog: 0, target: 24 }, festival: 0,
+  tiles: {}, bot: { x:0, y:0, vx:0, vy:0, facing:"down", walk:0 },
+  drones: [], coins: [], popups: [], goldLog: [],
+  running: false, runToken: 0, t: 0
+};
+
+function farmSize() { return SIZES[state.farmLvl]; }
+function tickRate() { return SPEEDS[state.speedLvl] * state.speedMult; }
+function key(x,y) { return `${x},${y}`; }
+function cropPrice(id) {
+  const base = CROP_MAP[id].val;
+  return Math.round(base * (id === state.hotCrop ? 2.2 : 1.0));
+}
+
+function initTiles() {
+  const s = farmSize();
+  for (let y=0; y<s; y++) for (let x=0; x<s; x++) {
+    if (!state.tiles[key(x,y)]) {
+      const has = Math.random() < 0.6;
+      state.tiles[key(x,y)] = {
+        crop: has ? state.unlockedCrops[Math.floor(Math.random()*state.unlockedCrops.length)] : null,
+        growth: has ? (Math.random()<0.7 ? 1 : 0.45) : 0,
+        water: 0, fertility: 1.0, golden: false
+      };
+    }
+  }
+}
+
+function log(msg, color="#cdd4e0") {
+  const el = document.getElementById("console");
+  const div = document.createElement("div");
+  div.style.color = color; div.textContent = msg;
+  el.appendChild(div);
+  while (el.children.length > 40) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+
+function harvestTile(x, y) {
+  const t = state.tiles[key(x,y)];
+  if (!t || !t.crop || (t.growth < 1 && !t.golden)) return false;
+  const cid = t.crop;
+  let mult = t.fertility * (t.golden ? 5 : 1) * (state.festival > 0 ? 2 : 1);
+  if (state.weather === "heatwave" && t.water > 0.05 && (cid === "chili" || cid === "corn")) mult *= 1.8;
+  const earned = Math.max(1, Math.round(cropPrice(cid) * mult));
+  state.gold += earned;
+  state.harvested += 1;
+  state.inv[cid] = (state.inv[cid] || 0) + 1;
+  state.goldLog.push([performance.now()/1000, earned]);
+  state.coins.push({ gx: x, gy: y, p: 0 });
+  state.popups.push({ gx: x, gy: y, z: 22, text: t.golden ? `GOLDEN +${earned}g!` : `+${earned}g`, life: 1.0 });
+  if (cid === state.serverTask.crop) {
+    state.serverTask.prog++;
+    if (state.serverTask.prog >= state.serverTask.target) {
+      state.festival = 30;
+      state.gold += 80;
+      log(`* SERVER TASK #${state.serverTask.id} DONE! +80g & 30s 2x Festival!`, "#fcd65c");
+      state.serverTask = { id: state.serverTask.id + 1, crop: state.unlockedCrops[Math.floor(Math.random()*state.unlockedCrops.length)], prog: 0, target: state.serverTask.target + 14 };
+    }
+  }
+  t.crop = null; t.growth = 0; t.golden = false;
+  return true;
+}
+
+function plantTile(x, y, cid) {
+  const t = state.tiles[key(x,y)];
+  if (!t || t.crop) return false;
+  if (!cid || !state.unlockedCrops.includes(cid)) cid = state.unlockedCrops[state.unlockedCrops.length - 1];
+  t.crop = cid; t.growth = 0.05; t.golden = false;
+  return true;
+}
+
+// Safe async Python-style interpreter for browser
+async function runScript(code, token) {
+  const rawLines = code.split("\n").map(l => l.replace(/\t/g, "    ").replace(/#.*$/, "")).filter(l => l.trim() !== "");
+  const lines = rawLines.map(l => ({ indent: l.match(/^ */)[0].length, text: l.trim() }));
+  const vars = {};
+  const waitTick = () => new Promise(r => setTimeout(r, 1000 / Math.max(2, tickRate())));
+
+  const api = {
+    move: async (dx, dy) => {
+      const s = farmSize();
+      dx = Math.max(-1, Math.min(1, Number(dx)||0));
+      dy = Math.max(-1, Math.min(1, Number(dy)||0));
+      const isoX = dx - dy, isoY = dx + dy;
+      if (Math.abs(isoX) >= Math.abs(isoY)) state.bot.facing = isoX > 0 ? "right" : "left";
+      else state.bot.facing = isoY > 0 ? "down" : "up";
+      state.bot.x = Math.max(0, Math.min(s - 1, state.bot.x + dx));
+      state.bot.y = Math.max(0, Math.min(s - 1, state.bot.y + dy));
+      await waitTick();
+    },
+    harvest: async () => { harvestTile(state.bot.x, state.bot.y); await waitTick(); },
+    plant: async (c) => { plantTile(state.bot.x, state.bot.y, c); await waitTick(); },
+    water: async () => {
+      if (!state.upgrades.has("irrigation")) throw new Error("Unlock Irrigation in Shop first!");
+      const t = state.tiles[key(state.bot.x, state.bot.y)];
+      if (t) t.water = 1.0;
+      await waitTick();
+    },
+    can_harvest: () => { const t = state.tiles[key(state.bot.x, state.bot.y)]; return !!(t && t.crop && (t.growth >= 1 || t.golden)); },
+    can_plant: () => { const t = state.tiles[key(state.bot.x, state.bot.y)]; return !!(t && !t.crop); },
+    get_world_size: () => farmSize(),
+    get_gold: () => state.gold,
+    get_weather: () => state.weather,
+    get_hot_crop: () => state.hotCrop,
+  };
+
+  async function evalExpr(e) {
+    e = e.trim();
+    if (e === "True") return true;
+    if (e === "False") return false;
+    if (e === "None") return null;
+    if (/^-?\d+(\.\d+)?$/.test(e)) return Number(e);
+    if ((e.startsWith('"') && e.endsWith('"')) || (e.startsWith("'") && e.endsWith("'"))) return e.slice(1, -1);
+    for (const op of ["==", "!=", ">=", "<=", ">", "<"]) {
+      const idx = e.indexOf(op);
+      if (idx > 0) {
+        const a = await evalExpr(e.slice(0, idx)), b = await evalExpr(e.slice(idx + op.length));
+        if (op === "==") return a == b; if (op === "!=") return a != b;
+        if (op === ">=") return a >= b; if (op === "<=") return a <= b;
+        if (op === ">") return a > b;   if (op === "<") return a < b;
+      }
+    }
+    const pm = e.match(/^(.+?)\s*([\+\-])\s*(.+)$/);
+    if (pm && !e.startsWith("-")) {
+      const a = Number(await evalExpr(pm[1])), b = Number(await evalExpr(pm[3]));
+      return pm[2] === "+" ? a + b : a - b;
+    }
+    const call = e.match(/^api\.(\w+)\((.*)\)$/);
+    if (call) {
+      if (!api[call[1]]) throw new Error(`Unknown api.${call[1]}()`);
+      const args = call[2].trim() ? await Promise.all(call[2].split(",").map(a => evalExpr(a))) : [];
+      return await api[call[1]](...args);
+    }
+    const pr = e.match(/^print\((.*)\)$/);
+    if (pr) {
+      const args = pr[1].trim() ? await Promise.all(pr[1].split(",").map(a => evalExpr(a))) : [];
+      log(args.join(" "));
+      return null;
+    }
+    if (e.startsWith("-")) return -Number(vars[e.slice(1)] || 0);
+    return vars[e];
+  }
+
+  function collect(arr, idx, ind) {
+    const out = []; let i = idx;
+    while (i < arr.length && arr[i].indent > ind) out.push(arr[i++]);
+    return [out, i];
+  }
+
+  async function exec(arr) {
+    let i = 0;
+    while (i < arr.length) {
+      if (state.runToken !== token) return;
+      const { indent, text } = arr[i];
+      let m;
+      if ((m = text.match(/^while\s+(.+):$/))) {
+        const [body, ni] = collect(arr, i + 1, indent);
+        while (state.runToken === token && await evalExpr(m[1])) { await exec(body); await new Promise(r=>setTimeout(r,0)); }
+        i = ni; continue;
+      }
+      if ((m = text.match(/^for\s+(\w+)\s+in\s+range\((.+)\):$/))) {
+        const [body, ni] = collect(arr, i + 1, indent);
+        const lim = Math.min(300, Number(await evalExpr(m[2])) || 0);
+        for (let k = 0; k < lim && state.runToken === token; k++) { vars[m[1]] = k; await exec(body); }
+        i = ni; continue;
+      }
+      if ((m = text.match(/^if\s+(.+):$/))) {
+        const [body, ni] = collect(arr, i + 1, indent);
+        if (await evalExpr(m[1])) await exec(body);
+        i = ni; continue;
+      }
+      if ((m = text.match(/^(\w+)\s*=\s*(.+)$/)) && !text.includes("==")) {
+        vars[m[1]] = await evalExpr(m[2]);
+      } else {
+        await evalExpr(text);
+      }
+      i++;
+    }
+  }
+
+  try { await exec(lines); if (state.runToken === token) log("> Script finished.", "#7ed4a0"); }
+  catch (err) { log("! " + err.message, "#f87c7c"); }
+  if (state.runToken === token) { state.running = false; updateHUD(); }
+}
+
+function runBot() {
+  state.runToken++;
+  state.running = true;
+  state.bot.x = 0; state.bot.y = 0;
+  log("> Bot started.", "#7ed4a0");
+  updateHUD();
+  runScript(document.getElementById("codeArea").value, state.runToken);
+}
+function stopBot() {
+  state.runToken++;
+  if (state.running) log("> Bot stopped.", "#fcd65c");
+  state.running = false;
+  updateHUD();
+}
+function cycleSpeed() {
+  state.speedMult = state.speedMult === 1 ? 2 : (state.speedMult === 2 ? 4 : 1);
+  document.getElementById("spdBtn").textContent = state.speedMult + "x";
+}
+function resetSave() {
+  stopBot(); localStorage.removeItem("code_arena_web_v5"); location.reload();
+}
+function closeTitle() { document.getElementById("titleOverlay").style.display = "none"; }
+
+function switchTab(name, btn) {
+  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("pane-" + name).classList.add("active");
+  if (name === "shop") renderShop();
+}
+
+function renderShop() {
+  const el = document.getElementById("shopList");
+  let html = `<div style="font-size:12px;font-weight:700;color:#4ac276;">=== TECH TREE & EXPANSIONS ===</div>`;
+  const maxLand = state.farmLvl >= SIZES.length - 1;
+  const landCost = EXPAND_COSTS[state.farmLvl] || 0;
+  html += `<div class="card"><div class="card-info"><h4>Expand Island (${farmSize()}x${farmSize()} ${maxLand?'MAX':'-> '+SIZES[state.farmLvl+1]+'x'+SIZES[state.farmLvl+1]})</h4><p>Grow Alpine Lake island & unlock Barn / Windmill</p></div><button class="buy-btn ${maxLand?'owned':''}" ${maxLand||state.gold<landCost?'disabled':''} onclick="buyUp('expand')">${maxLand?'MAX':landCost+'g'}</button></div>`;
+  const maxSpd = state.speedLvl >= SPEEDS.length - 1;
+  const spdCost = SPEED_COSTS[state.speedLvl] || 0;
+  html += `<div class="card"><div class="card-info"><h4>Code Clock (${SPEEDS[state.speedLvl]} ops/s)</h4><p>Run bot commands faster</p></div><button class="buy-btn ${maxSpd?'owned':''}" ${maxSpd||state.gold<spdCost?'disabled':''} onclick="buyUp('speed')">${maxSpd?'MAX':spdCost+'g'}</button></div>`;
+  for (const [id, title, desc, cost] of [
+    ["irrigation", "Irrigation Logic", "Unlocks api.water() — 2.5x-3x crop growth!", 90],
+    ["drone_1", "Helper Drone Mk.I", "Autonomous hover-drone farms alongside your bot!", 240],
+  ]) {
+    const owned = state.upgrades.has(id);
+    html += `<div class="card"><div class="card-info"><h4>${title}</h4><p>${desc}</p></div><button class="buy-btn ${owned?'owned':''}" ${owned||state.gold<cost?'disabled':''} onclick="buyUp('${id}')">${owned?'OWNED':cost+'g'}</button></div>`;
+  }
+  html += `<div style="font-size:12px;font-weight:700;color:#fcd65c;margin-top:6px;">=== SEED MARKET (10 VEGETABLES) ===</div>`;
+  for (const c of CROPS) {
+    const owned = state.unlockedCrops.includes(c.id);
+    html += `<div class="card"><div class="card-left"><img src="assets/sprites/crops/${c.id}.png" /><div class="card-info"><h4>T${c.tier} ${c.label} (${cropPrice(c.id)}g)</h4><p>${c.trait} • Milestone: ${c.need}</p></div></div><button class="buy-btn ${owned?'owned':''}" ${owned||state.gold<c.cost?'disabled':''} onclick="buySeed('${c.id}')">${owned?'OWNED':c.cost+'g'}</button></div>`;
+  }
+  el.innerHTML = html;
+}
+
+window.buyUp = (id) => {
+  if (id === "expand" && state.gold >= EXPAND_COSTS[state.farmLvl]) {
+    state.gold -= EXPAND_COSTS[state.farmLvl]; state.farmLvl++; initTiles();
+    log(`* Island expanded to ${farmSize()}x${farmSize()}!`, "#fcd65c");
+  } else if (id === "speed" && state.gold >= SPEED_COSTS[state.speedLvl]) {
+    state.gold -= SPEED_COSTS[state.speedLvl]; state.speedLvl++;
+    log(`* Code speed upgraded to ${SPEEDS[state.speedLvl]} ops/s!`, "#fcd65c");
+  } else if (id === "irrigation" && state.gold >= 90 && !state.upgrades.has("irrigation")) {
+    state.gold -= 90; state.upgrades.add("irrigation"); log("* Unlocked Irrigation Logic!", "#fcd65c");
+  } else if (id === "drone_1" && state.gold >= 240 && !state.upgrades.has("drone_1")) {
+    state.gold -= 240; state.upgrades.add("drone_1"); state.drones.push({ x:0, y:0, tx:1, ty:1, cd:0 });
+    log("* Deployed Helper Drone Mk.I!", "#fcd65c");
+  }
+  renderShop(); updateHUD();
+};
+window.buySeed = (id) => {
+  const c = CROP_MAP[id];
+  if (!state.unlockedCrops.includes(id) && state.gold >= c.cost) {
+    state.gold -= c.cost; state.unlockedCrops.push(id);
+    log(`* Unlocked ${c.label} seeds!`, "#fcd65c");
+    renderShop(); updateHUD();
+  }
+};
+
+function updateHUD() {
+  const now = performance.now()/1000;
+  state.goldLog = state.goldLog.filter(g => now - g[0] <= 30);
+  const gpm = Math.round(state.goldLog.reduce((a,b)=>a+b[1],0) * 2);
+  document.getElementById("hudGold").textContent = `Gold: ${state.gold}g`;
+  document.getElementById("hudGpm").textContent = `${gpm}g/min`;
+  document.getElementById("hudSub").textContent = `Harvested: ${state.harvested} | Drones: ${state.drones.length} | ${state.weather.toUpperCase()}`;
+  document.getElementById("hudSize").textContent = `Island ${farmSize()}x${farmSize()}`;
+  document.getElementById("hudSpeed").textContent = `${tickRate()} ops/s`;
+  const st = document.getElementById("hudStatus");
+  st.textContent = state.running ? "RUNNING" : "IDLE";
+  st.className = "badge" + (state.running ? " run" : "");
+  document.getElementById("hotPill").textContent = `HOT 2.2x: ${CROP_MAP[state.hotCrop].label} (${cropPrice(state.hotCrop)}g)`;
+  document.getElementById("srvPill").textContent = `SERVER TASK #${state.serverTask.id}: ${CROP_MAP[state.serverTask.crop].label} ${state.serverTask.prog}/${state.serverTask.target} -> 2x Festival!`;
+
+  const bar = document.getElementById("invBar");
+  bar.innerHTML = CROPS.map(c => {
+    const un = state.unlockedCrops.includes(c.id);
+    return `<div class="inv-slot ${un?'':'locked'} ${c.id===state.hotCrop&&un?'hot':''}"><img src="assets/sprites/crops/${c.id}.png"/>${un?(state.inv[c.id]||0):'lock'}</div>`;
+  }).join("");
+}
+
+// Canvas 3D Isometric Alpine Lake Renderer
+const canvas = document.getElementById("farmCanvas");
+const ctx = canvas.getContext("2d");
+
+function drawFrame(dt) {
+  state.t += dt;
+  const w = canvas.width = canvas.clientWidth;
+  const h = canvas.height = canvas.clientHeight;
+  const s = farmSize();
+
+  // Simulation update
+  state.weatherTimer -= dt;
+  if (state.weatherTimer <= 0) {
+    const ws = ["sunny","rain","dusk","heatwave","storm"];
+    state.weather = ws[Math.floor(Math.random()*ws.length)];
+    state.weatherTimer = 32;
+    log(`> Weather changed to ${state.weather.toUpperCase()}!`, "#84e0a8");
+  }
+  state.marketTimer -= dt;
+  if (state.marketTimer <= 0) {
+    state.hotCrop = state.unlockedCrops[Math.floor(Math.random()*state.unlockedCrops.length)];
+    state.marketTimer = 40;
+  }
+  if (state.festival > 0) state.festival = Math.max(0, state.festival - dt);
+
+  for (const k in state.tiles) {
+    const t = state.tiles[k];
+    if (state.weather === "rain" || state.weather === "storm") t.water = 1;
+    else if (t.water > 0) t.water = Math.max(0, t.water - dt * (state.weather==="heatwave"?0.14:0.055));
+    if (t.crop && t.growth < 1) {
+      const m = (t.water > 0.05 ? 2.6 : 1.0) * (state.festival > 0 ? 1.5 : 1.0);
+      t.growth = Math.min(1, t.growth + (dt * m) / CROP_MAP[t.crop].grow);
+    }
+  }
+  state.bot.vx += (state.bot.x - state.bot.vx) * Math.min(1, dt * 14);
+  state.bot.vy += (state.bot.y - state.bot.vy) * Math.min(1, dt * 14);
+
+  // Autonomous Helper Drones
+  for (const d of state.drones) {
+    const dx = d.tx - d.x, dy = d.ty - d.y, dist = Math.hypot(dx, dy);
+    if (dist > 0.08) { d.x += (dx/dist)*Math.min(dist, 2.5*dt); d.y += (dy/dist)*Math.min(dist, 2.5*dt); }
+    else {
+      harvestTile(d.tx, d.ty);
+      plantTile(d.tx, d.ty, state.hotCrop);
+      d.tx = Math.floor(Math.random()*s); d.ty = Math.floor(Math.random()*s);
+    }
+  }
+
+  // Sky + Mountains + Sparkling Lake
+  const hy = h * 0.36;
+  const skies = {
+    sunny:["#4480ba","#76aed4","#225886"], rain:["#2a3a4e","#42566c","#1c3854"],
+    dusk:["#362852","#9c5c4e","#202a4c"], heatwave:["#8e5c30","#cc924e","#305c76"],
+    storm:["#181e30","#2c344a","#142640"]
+  }[state.weather];
+  const sg = ctx.createLinearGradient(0, 0, 0, hy);
+  sg.addColorStop(0, skies[0]); sg.addColorStop(1, skies[1]);
+  ctx.fillStyle = sg; ctx.fillRect(0, 0, w, hy);
+
+  const lg = ctx.createLinearGradient(0, hy, 0, h);
+  lg.addColorStop(0, skies[2]); lg.addColorStop(1, "#101c2a");
+  ctx.fillStyle = lg; ctx.fillRect(0, hy, w, h - hy);
+
+  // Snow-capped mountains
+  ctx.fillStyle = "rgba(38,48,66,0.9)";
+  ctx.beginPath(); ctx.moveTo(0, hy);
+  for (const [fx, fh] of [[0.14,98],[0.30,42],[0.48,120],[0.66,52],[0.84,108],[1,35]]) ctx.lineTo(w*fx, hy-fh);
+  ctx.lineTo(w, hy); ctx.closePath(); ctx.fill();
+
+  // Lake shimmer ripples
+  ctx.strokeStyle = "rgba(200,232,252,0.18)"; ctx.lineWidth = 2;
+  for (let i=0; i<14; i++) {
+    const ry = hy + 20 + (i*34) % (h - hy - 40);
+    const rx = ((i*97 + state.t*16) % (w + 60)) - 30;
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + 36, ry); ctx.stroke();
+  }
+
+  // Isometric island transform
+  const span = s + 1.3;
+  const tw = Math.max(32, Math.min(110, Math.min((w*0.82)/span, ((h-180)*0.72/span)/0.52)));
+  const th = tw * 0.52;
+  const bob = Math.sin(state.t * 1.4) * 3;
+  const ox = w/2, oy = h/2 - (s*th)*0.42 + 20 + bob;
+  const iso = (gx, gy, z=0) => [ox + (gx-gy)*(tw*0.5), oy + (gx+gy)*(th*0.5) - z];
+
+  const m = 0.65, cd = Math.max(32, tw*0.8);
+  const pT = iso(-m,-m), pR = iso(s+m,-m), pB = iso(s+m,s+m), pL = iso(-m,s+m);
+
+  // Cliff sides
+  ctx.fillStyle = "#4a3e36";
+  ctx.beginPath(); ctx.moveTo(...pL); ctx.lineTo(...pB); ctx.lineTo(pB[0],pB[1]+cd); ctx.lineTo(pL[0],pL[1]+cd); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#362d28";
+  ctx.beginPath(); ctx.moveTo(...pB); ctx.lineTo(...pR); ctx.lineTo(pR[0],pR[1]+cd); ctx.lineTo(pB[0],pB[1]+cd); ctx.closePath(); ctx.fill();
+
+  // Grassy top
+  ctx.fillStyle = "#7aa448";
+  ctx.beginPath(); ctx.moveTo(...pT); ctx.lineTo(...pR); ctx.lineTo(...pB); ctx.lineTo(...pL); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#46642a"; ctx.lineWidth = 2; ctx.stroke();
+
+  // Cozy Farmhouse on top corner
+  const fh = iso(-0.46, -0.46);
+  ctx.fillStyle = "#e4d4b8"; ctx.fillRect(fh[0]-18, fh[1]-24, 36, 24);
+  ctx.fillStyle = "#9e4234";
+  ctx.beginPath(); ctx.moveTo(fh[0]-22, fh[1]-22); ctx.lineTo(fh[0], fh[1]-38); ctx.lineTo(fh[0]+22, fh[1]-22); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ffe076"; ctx.fillRect(fh[0]-12, fh[1]-15, 7, 7); ctx.fillRect(fh[0]+5, fh[1]-15, 7, 7);
+
+  // Farm soil plots
+  const pad = 0.055;
+  for (let y=0; y<s; y++) for (let x=0; x<s; x++) {
+    const t = state.tiles[key(x,y)];
+    const pts = [iso(x+pad,y+pad), iso(x+1-pad,y+pad), iso(x+1-pad,y+1-pad), iso(x+pad,y+1-pad)];
+    ctx.fillStyle = t && t.water > 0.05 ? "#4e3828" : "#7e5a38";
+    ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach(p=>ctx.lineTo(...p)); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = (x===state.bot.x && y===state.bot.y) ? "#ffe076" : "#66462a";
+    ctx.lineWidth = (x===state.bot.x && y===state.bot.y) ? 2 : 1; ctx.stroke();
+  }
+
+  // Depth-sorted Crops & Farmer
+  const ents = [];
+  for (let y=0; y<s; y++) for (let x=0; x<s; x++) {
+    const t = state.tiles[key(x,y)];
+    if (t && t.crop) ents.push({ d: x+y+0.48, kind:"crop", x, y, t });
+  }
+  ents.push({ d: state.bot.vx + state.bot.vy + 0.55, kind:"bot" });
+  ents.sort((a,b) => a.d - b.d);
+
+  for (const e of ents) {
+    if (e.kind === "crop") {
+      const [cx, cy] = iso(e.x+0.5, e.y+0.5);
+      if (e.t.growth < 1) {
+        ctx.fillStyle = "#6cc452";
+        ctx.beginPath(); ctx.arc(cx, cy - 4, 4 + e.t.growth*4, 0, Math.PI*2); ctx.fill();
+      } else {
+        const img = sprites.crops[e.t.crop];
+        const sh = tw * 0.48;
+        if (img && img.complete && img.naturalWidth) {
+          const sw = sh * (img.naturalWidth / img.naturalHeight);
+          ctx.drawImage(img, cx - sw/2, cy - sh + 5 + Math.sin(state.t*3+e.x)*1.5, sw, sh);
+        }
+      }
+    } else {
+      const [cx, cy] = iso(state.bot.vx+0.5, state.bot.vy+0.5);
+      const img = sprites.farmer[state.bot.facing] || sprites.farmer.down;
+      const sh = tw * 0.78;
+      if (img && img.complete && img.naturalWidth) {
+        const sw = sh * (img.naturalWidth / img.naturalHeight);
+        ctx.drawImage(img, cx - sw/2, cy - sh + 6, sw, sh);
+      }
+    }
+  }
+
+  // Helper Drones
+  for (const d of state.drones) {
+    const [cx, cy] = iso(d.x+0.5, d.y+0.5, 28 + Math.sin(state.t*5)*3);
+    ctx.fillStyle = "#2a3240"; ctx.beginPath(); ctx.ellipse(cx, cy, 10, 6, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#66e0ff"; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Flying Gold Coins
+  state.coins = state.coins.filter(c => {
+    c.p += dt * 1.9;
+    if (c.p >= 1) return false;
+    const [sx, sy] = iso(c.gx+0.5, c.gy+0.5, 16);
+    const x = sx + (66 - sx) * c.p, y = sy + (34 - sy) * c.p - Math.sin(c.p*Math.PI)*60;
+    ctx.fillStyle = "#ffe05c"; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI*2); ctx.fill();
+    return true;
+  });
+
+  // Popups
+  ctx.font = "bold 14px Segoe UI"; ctx.textAlign = "center";
+  state.popups = state.popups.filter(p => {
+    p.life -= dt; p.z += 28 * dt;
+    if (p.life <= 0) return false;
+    const [sx, sy] = iso(p.gx+0.5, p.gy+0.5, p.z);
+    ctx.fillStyle = `rgba(255,228,104,${p.life})`;
+    ctx.fillText(p.text, sx, sy);
+    return true;
+  });
+}
+
+// Init UI
+document.getElementById("codeArea").value = PRESETS[0].code;
+document.getElementById("codeArea").addEventListener("keydown", (e) => {
+  if (e.key === "Tab") {
+    e.preventDefault();
+    const ta = e.target, s = ta.selectionStart, end = ta.selectionEnd;
+    ta.value = ta.value.substring(0, s) + "    " + ta.value.substring(end);
+    ta.selectionStart = ta.selectionEnd = s + 4;
+  }
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "F5") { e.preventDefault(); runBot(); }
+  if (e.key === "Escape") stopBot();
+});
+
+document.getElementById("presetList").innerHTML = PRESETS.map((p,i) =>
+  `<div class="card"><div class="card-info"><h4>${p.title}</h4><p>${p.desc}</p></div><button class="buy-btn" onclick="loadPreset(${i})">Load</button></div>`
+).join("");
+window.loadPreset = (i) => {
+  document.getElementById("codeArea").value = PRESETS[i].code;
+  switchTab("code", document.querySelectorAll(".tab")[0]);
+};
+
+document.getElementById("apiList").innerHTML = [
+  ["api.move(dx, dy)", "Move 1 tile (-1, 0, or 1)"],
+  ["api.harvest()", "Harvest ripe crop -> earn Gold!"],
+  ["api.plant(crop)", "Plant unlocked vegetable seed"],
+  ["api.water()", "Water tile (needs Irrigation upgrade)"],
+  ["api.can_harvest()", "True if current tile has a ripe crop"],
+  ["api.can_plant()", "True if current tile is empty"],
+  ["api.get_hot_crop()", "Currently surging 2.2x Hot Crop"],
+  ["api.get_weather()", "'sunny', 'rain', 'dusk', 'heatwave', 'storm'"],
+  ["api.get_world_size()", "Current island size (4..12)"],
+  ["api.get_gold()", "Current Gold balance"],
+].map(([sig, desc]) => `<div class="card"><div class="card-info"><h4 style="font-family:Consolas;color:#569eec;">${sig}</h4><p>${desc}</p></div></div>`).join("");
+
+initTiles(); updateHUD(); log("> Welcome! Press Run (F5) to start your bot.", "#7ed4a0");
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  drawFrame(dt);
+  if (Math.floor(now / 400) !== Math.floor((now - dt*1000) / 400)) updateHUD();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

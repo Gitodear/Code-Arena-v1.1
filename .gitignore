@@ -8,3 +8,8 @@ env/
 .idea/
 .DS_Store
 Thumbs.db
+build/
+dist/
+*.spec
+save.json
+.vercel/
